@@ -58,7 +58,6 @@
                                 Price
                                 <div class="view-toggle" id="sideToggle" role="group" aria-label="Price side">
                                     <button type="button" class="view-toggle-btn" data-side="bid">Bid</button>
-                                    <button type="button" class="view-toggle-btn" data-side="ask">Ask</button>
                                     <button type="button" class="view-toggle-btn is-active" data-side="mid">Mid</button>
                                 </div>
                             </div>
@@ -74,7 +73,7 @@
                                         <th role="columnheader">Coupon %</th>
                                         <th role="columnheader">Maturity</th>
                                         <th role="columnheader">Bid</th>
-                                        <th role="columnheader">Ask</th>
+                                        <th role="columnheader">Mid</th>
                                         <th role="columnheader">Zero %</th>
                                         <th role="columnheader"><span class="visually-hidden">Actions</span></th>
                                     </tr>
@@ -185,12 +184,12 @@
             let running = false;
             let rerunRequested = false;
 
-            const EDITABLE_FIELDS = ["type", "coupon", "maturity", "bid", "ask"];
-            const PRICE_FIELDS = ["bid", "ask"];
+            const EDITABLE_FIELDS = ["type", "coupon", "maturity", "bid", "mid"];
+            const PRICE_FIELDS = ["bid", "mid"];
             // FedInvest publishes prices to at most 6 decimals, so every
             // snapshot price shows in full at this width.
             const PRICE_DECIMALS = 6;
-            const SIDE_FIELDS = { bid: ["bid"], ask: ["ask"], mid: ["bid", "ask"] };
+            const SIDE_FIELDS = { bid: ["bid"], mid: ["mid"] };
             const COMPACT_CHART = "(max-width: 640px)";
             // On the log axis the curve's flat stretch before its first
             // node would take up the left of the plot, so the axis spans
@@ -253,7 +252,7 @@
 
             async function initializePyodide() {
                 pyodide = await loadPyodide();
-                await pyodide.loadPackage(["micropip", "numpy", "matplotlib", "pandas"]);
+                await pyodide.loadPackage(["micropip", "numpy", "matplotlib", "pandas", "sqlite3"]);
                 const source = await fetch("python/curve-bootstrapping.py").then((r) => r.text());
                 await pyodide.runPythonAsync(source);
                 await pyodide.runPythonAsync("import json");
@@ -405,7 +404,7 @@
                     coupon: null,
                     maturity: null,
                     bid: null,
-                    ask: null,
+                    mid: null,
                 });
                 runBootstrap();
             }
@@ -735,7 +734,7 @@
                         coupon: row.coupon,
                         maturity: row.maturity,
                         bid: row.bid,
-                        ask: row.ask,
+                        mid: row.mid,
                     }));
                 const result = await callPython("bootstrap", payload, valuationDate, side, basis);
                 if (result.success) {
