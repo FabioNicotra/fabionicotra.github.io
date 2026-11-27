@@ -745,12 +745,17 @@ section h2 {
    the securities table keeps the full width below both. */
 @media (min-width: 1280px) {
   .curve-grid {
-    grid-template-columns: minmax(0, 1fr) 200px;
+    grid-template-columns: minmax(0, 1fr) 240px;
     grid-template-areas: "chart par" "securities securities";
+    /* The par card ends level with the chart beside it. */
+    align-items: stretch;
   }
   .curve-grid > .chart-card { grid-area: chart; }
   .curve-grid > .par-card { grid-area: par; }
   .curve-grid > .securities-card { grid-area: securities; }
+  /* The narrow column fits the basis toggle only below its label. */
+  .par-card .toolbar-field { flex-direction: column; align-items: flex-start; }
+  .par-card .view-toggle-btn { white-space: nowrap; }
 }
 .data-table--par th:last-child,
 .data-table--par td:last-child { width: auto; text-align: right; font-variant-numeric: tabular-nums; }
@@ -863,7 +868,7 @@ section h2 {
 
 /* Below the 760px the nine columns need, each security stacks into one
    block: tenor, CUSIP, type and the row actions on a header line, then
-   labelled Coupon/Maturity, Bid/Ask and the Zero result. Cells keep their
+   labelled Coupon/Maturity, Bid/Mid and the Zero result. Cells keep their
    table roles (set in the markup), since display changes drop the native
    ones, and the header row is hidden visually but not from screen readers. */
 @container securities (max-width: 759px) {
@@ -928,7 +933,7 @@ section h2 {
   .data-table--securities td[data-cell="coupon"] { flex: 0 0 calc(34% - 0.375rem); }
   .data-table--securities td[data-cell="maturity"] { flex: 0 0 calc(66% - 0.375rem); }
   .data-table--securities td[data-cell="bid"],
-  .data-table--securities td[data-cell="ask"] { flex: 0 0 calc(50% - 0.375rem); }
+  .data-table--securities td[data-cell="mid"] { flex: 0 0 calc(50% - 0.375rem); }
   .data-table--securities tr td.is-edited { background: color-mix(in srgb, var(--warning) 12%, transparent); }
 
   .data-table--securities tr td.cell-zero {
