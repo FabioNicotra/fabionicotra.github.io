@@ -1,33 +1,35 @@
 import micropip
-await micropip.install("fiqua==0.5.0")
+await micropip.install("fiqua==0.6.0")
 
 import json
 from datetime import date, timedelta
 
 import numpy as np
+from fiqua.calculation import CalculationRunner, ValuationRequest
 from fiqua.core import (
-    CalculationEngine,
     CompoundingFrequency,
     CompositeInstrument,
     CurveId,
     Extrapolation,
+    MarketContext,
     Metric,
     MetricSpec,
     MetricUnit,
     Position,
+    QuoteOf,
     Tenor,
-    ValuationQuery,
+    TermStructure,
     ZeroCurve,
 )
-from fiqua.core.curve_id import DISC, ZERO
 from fiqua.equities import BlackScholesPDEEngine, EuropeanOption, PDESolverSettings, SolvedGrid, Stock, StockQuote
-from fiqua.market import DummyMarketDataProvider, FetchedValue, Identifier, MarketDataProviderRegistry
+from fiqua.market import DataProviderRegistry, DummyMarketDataProvider, FetchedValue, StockId, SymbolId
 from numanlib.pdes import SpatiotemporalDomain1D
 
 UNDERLYING_SYMBOL = "UNDERLYING"
 CURRENCY = "USD"
-ZERO_CURVE_ID = CurveId(CURRENCY, ZERO, CurveId(CURRENCY, "FLAT"))
-DISCOUNT_CURVE_ID = CurveId(CURRENCY, DISC, ZERO_CURVE_ID)
+CURVE_ID = CurveId(CURRENCY, "FLAT", TermStructure)
+CONTEXT = MarketContext(discount_curves=[CURVE_ID])
+CURVE_TENORS = tuple(Tenor.parse(label) for label in ("1M", "3M", "1Y", "5Y", "10Y", "30Y"))
 # Fixed once at module load (this file runs once per page load; price_portfolio
 # is called repeatedly against the same valuation date) -- purely a pricing
 # "as of" reference, since every curve point below is quoted at the same flat
@@ -44,57 +46,58 @@ METRICS = [
 # Desk quoting conventions, not the units fiqua computes in: theta per
 # year is meaningless to read next to a one-year option, and vega/rho per
 # unit of vol/rate are a hundred times the move anyone quotes. Applied to
-# the spot numbers via PricerResult.convert_to_units() and to the curves via
-# the same MetricUnit.scale, so the axis and the headline never disagree.
+# the spot numbers via MetricValue.get_number() and to the curves via the
+# same MetricUnit.scale, so the axis and the headline never disagree.
 DISPLAY_UNITS = {
     Metric.THETA: MetricUnit.PER_CALENDAR_DAY,
     Metric.VEGA: MetricUnit.PER_PERCENT,
     Metric.RHO: MetricUnit.PER_PERCENT,
 }
 
-# The step vega and rho are bumped by, matching fiqua's own bump-and-revalue
-# default, so a curve here lands on the number fiqua reports at spot.
+# The step vega and rho are bumped by, matching the PDE engine's own
+# bump-and-revalue default, so a curve here lands on the number fiqua reports
+# at spot.
 BUMP_SIZE = 1e-4
 
 
 def _price(instrument, metrics, settings, spot, sigma, r):
-    """The single PricerResult for `instrument` valued on a market of one
+    """The single PricingResult for `instrument` valued on a market of one
     stock at `spot` and `sigma`, discounted off a zero curve flat at `r`.
 
-    A CalculationEngine holds no market of its own, so each call builds its
-    own provider and engine; a bumped market is another call with the bumped
-    input.
+    A CalculationRunner starts every run from an empty market, so each call
+    builds its own provider and runner; a bumped market is another call with
+    the bumped input.
     """
-    zero_curve = ZeroCurve(
-        curve_id=ZERO_CURVE_ID,
-        points={tenor: r for tenor in (Tenor.M1, Tenor.M3, Tenor.Y1, Tenor.Y5, Tenor.Y10, Tenor.Y30)},
-        as_of=VALUATION_DATE,
+    zero_curve = ZeroCurve.from_nodes(
+        curve_id=CURVE_ID,
+        nodes={tenor: r for tenor in CURVE_TENORS},
+        observation_date=VALUATION_DATE,
         compounding=CompoundingFrequency.CONTINUOUS,
         extrapolation=Extrapolation.FLAT,
     )
-    mdp = MarketDataProviderRegistry()
-    mdp.register(
-        DummyMarketDataProvider(
-            {
-                Identifier.stock_quote(UNDERLYING_SYMBOL): FetchedValue(StockQuote(spot=spot, currency=CURRENCY)),
-                Identifier.volatility(UNDERLYING_SYMBOL): FetchedValue(sigma),
-                Identifier.curve(ZERO_CURVE_ID): FetchedValue(zero_curve),
-            },
-            VALUATION_DATE,
-        )
+    provider = DummyMarketDataProvider(
+        {
+            QuoteOf(StockId(UNDERLYING_SYMBOL)): FetchedValue(StockQuote(spot=spot, currency=CURRENCY)),
+            SymbolId.volatility(UNDERLYING_SYMBOL): FetchedValue(sigma),
+            CURVE_ID: FetchedValue(zero_curve),
+        },
+        VALUATION_DATE,
     )
-    engine = CalculationEngine(VALUATION_DATE, mdp=mdp)
-    engine.add(
+    providers = DataProviderRegistry(
+        [provider], routes={route_type: DummyMarketDataProvider for route_type in provider.route_types}
+    )
+    runner = CalculationRunner(VALUATION_DATE, providers=providers)
+    runner.add(
         [
-            ValuationQuery(
+            ValuationRequest(
                 instrument=instrument,
                 metrics=metrics,
-                discount_curve=DISCOUNT_CURVE_ID,
+                context=CONTEXT,
                 engine_config=settings,
             )
         ]
     )
-    return engine.run()[0]
+    return runner.run()[0]
 
 
 def _sensitivity_surface(settings, instrument, spot, sigma, r, bump):
@@ -116,8 +119,8 @@ def _sensitivity_surface(settings, instrument, spot, sigma, r, bump):
         bumped_r = r + sign * h if bump == "rate" else r
         bumped = _price(instrument, [MetricSpec(Metric.PV, engine=PDE_ENGINE)], settings, spot, bumped_sigma, bumped_r)
 
-        if not bumped.priced:
-            raise ValueError(bumped.error_msg)
+        if bumped.failures:
+            raise ValueError(bumped.error_msg or bumped.failures[0].error_msg)
         solutions.append(SolvedGrid.from_result(bumped).raw.solution)
     return (solutions[0] - solutions[1]) / (2 * h)
 
@@ -144,8 +147,8 @@ def price_portfolio(positions, spot, r, sigma, T, m=200, N=100, method="backward
         # grid too coarse to bump and reprice against. PV is the exception:
         # without it there is no surface and no payoff to draw.
         priced_metrics = {value.metric for value in priced.values}
-        if not priced.priced or Metric.PV not in priced_metrics:
-            failures = {failure.metric: failure.error_msg for failure in priced.failures}
+        if Metric.PV not in priced_metrics:
+            failures = {failure.spec.metric: failure.error_msg for failure in priced.failures}
             return {"success": False, "error": priced.error_msg or failures[Metric.PV]}
 
         # The solved surface every curve below is read off, dug out of the
@@ -214,7 +217,7 @@ def price_portfolio(positions, spot, r, sigma, T, m=200, N=100, method="backward
         Metric.RHO: lambda t, k: surfaces[Metric.RHO][:, k],
     }
     grids = {
-        metric.value: [
+        metric.name: [
             (curve(float(grid_t_full[k]), k) * DISPLAY_UNITS.get(metric, MetricUnit.NATIVE).scale).tolist()
             for k in idx
         ]
@@ -225,11 +228,11 @@ def price_portfolio(positions, spot, r, sigma, T, m=200, N=100, method="backward
     # Spot Greeks come straight from fiqua's own metrics: fiqua spline-
     # interpolates PV and derives delta/gamma/theta at the exact spot, more
     # accurate than this file re-deriving them from the grid.
-    # convert_to_units() changes only how a value is read, so nothing scaled
+    # get_number(unit=...) changes only how a value is read, so nothing scaled
     # ever gets fed back into a request.
     spot_metrics = {
-        value.metric.value: value.get_number()
-        for value in priced.convert_to_units(DISPLAY_UNITS).values
+        value.metric.name: value.get_number(unit=DISPLAY_UNITS.get(value.metric, MetricUnit.NATIVE))
+        for value in priced.values
     }
 
     return {
