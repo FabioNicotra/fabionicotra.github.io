@@ -868,7 +868,7 @@ section h2 {
 
 /* Below the 760px the nine columns need, each security stacks into one
    block: tenor, CUSIP, type and the row actions on a header line, then
-   labelled Coupon/Maturity, Bid/Ask and the Zero result. Cells keep their
+   labelled Coupon/Maturity, Bid/Mid and the Zero result. Cells keep their
    table roles (set in the markup), since display changes drop the native
    ones, and the header row is hidden visually but not from screen readers. */
 @container securities (max-width: 759px) {
@@ -933,7 +933,7 @@ section h2 {
   .data-table--securities td[data-cell="coupon"] { flex: 0 0 calc(34% - 0.375rem); }
   .data-table--securities td[data-cell="maturity"] { flex: 0 0 calc(66% - 0.375rem); }
   .data-table--securities td[data-cell="bid"],
-  .data-table--securities td[data-cell="ask"] { flex: 0 0 calc(50% - 0.375rem); }
+  .data-table--securities td[data-cell="mid"] { flex: 0 0 calc(50% - 0.375rem); }
   .data-table--securities tr td.is-edited { background: color-mix(in srgb, var(--warning) 12%, transparent); }
 
   .data-table--securities tr td.cell-zero {
