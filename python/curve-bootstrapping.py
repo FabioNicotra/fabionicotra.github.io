@@ -1,5 +1,5 @@
 import micropip
-await micropip.install(["fiqua==0.6.0", "requests", "pyodide-http"])
+await micropip.install(["fiqua==0.6.0", "holidays<0.110", "requests", "pyodide-http"])
 
 # The store slice is fetched with `requests`; patching routes it through the
 # browser's own XMLHttpRequest, the only network access Pyodide has.
