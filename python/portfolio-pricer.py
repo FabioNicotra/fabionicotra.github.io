@@ -1,5 +1,5 @@
 import micropip
-await micropip.install(["fiqua==0.6.0", "holidays<0.110"])
+await micropip.install(["fiqua==0.6.0", "numanlib==0.6.0", "holidays==0.109", "plotly==7.2.0", "narwhals==2.30.0"], deps=False)
 
 import json
 from datetime import date, timedelta
