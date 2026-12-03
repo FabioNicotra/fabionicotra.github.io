@@ -5,7 +5,7 @@
         <meta name="viewport" content="width=device-width, initial-scale=1.0" />
         <title>Cubic Spline Interpolation — Fabio Nicotra</title>
         <link rel="stylesheet" href="../css/style.css" />
-        <script src="https://cdn.plot.ly/plotly-latest.min.js"></script>
+        <script src="https://cdn.plot.ly/plotly-4.3.1.min.js"></script>
         <script src="https://cdn.jsdelivr.net/pyodide/v0.26.1/full/pyodide.js"></script>
     </head>
     <body>
@@ -277,13 +277,13 @@
                             font: { color: theme.font },
                         },
                         xaxis: {
-                            title: "X",
+                            title: { text: "X" },
                             gridcolor: theme.grid,
                             color: theme.font,
                             zerolinecolor: theme.grid,
                         },
                         yaxis: {
-                            title: "Y",
+                            title: { text: "Y" },
                             gridcolor: theme.grid,
                             color: theme.font,
                             zerolinecolor: theme.grid,
@@ -295,7 +295,7 @@
                         legend: { font: { color: theme.font } },
                         margin: { l: 60, r: 30, t: 50, b: 50 },
                     },
-                    { responsive: true },
+                    { responsive: true, showSendToCloud: false },
                 );
             }
 

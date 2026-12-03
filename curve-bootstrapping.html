@@ -5,7 +5,7 @@
         <meta name="viewport" content="width=device-width, initial-scale=1.0" />
         <title>Treasury Curve Bootstrapping — Fabio Nicotra</title>
         <link rel="stylesheet" href="css/style.css" />
-        <script src="https://cdn.plot.ly/plotly-latest.min.js"></script>
+        <script src="https://cdn.plot.ly/plotly-4.3.1.min.js"></script>
         <script src="https://cdn.jsdelivr.net/pyodide/v0.26.1/full/pyodide.js"></script>
     </head>
     <body>
@@ -252,7 +252,18 @@
 
             async function initializePyodide() {
                 pyodide = await loadPyodide();
-                await pyodide.loadPackage(["micropip", "numpy", "matplotlib", "pandas", "sqlite3"]);
+                await pyodide.loadPackage([
+                    "micropip",
+                    "numpy",
+                    "matplotlib",
+                    "pandas",
+                    "sqlite3",
+                    "jinja2",
+                    "scipy",
+                    "tqdm",
+                    "requests",
+                    "pyodide-http",
+                ]);
                 const source = await fetch("python/curve-bootstrapping.py").then((r) => r.text());
                 await pyodide.runPythonAsync(source);
                 await pyodide.runPythonAsync("import json");
@@ -770,14 +781,14 @@
                 if (axisScale === "linear") {
                     return {
                         toX: (t) => t,
-                        axis: { title: "Maturity (years)", tickmode: "auto", range: [0, last * LINEAR_AXIS_PAD] },
+                        axis: { title: { text: "Maturity (years)" }, tickmode: "auto", range: [0, last * LINEAR_AXIS_PAD] },
                     };
                 }
                 const tenors = STANDARD_TENORS.filter(([label]) => !(compact && COMPACT_DROPPED_TENORS.includes(label)));
                 return {
                     toX: Math.log10,
                     axis: {
-                        title: "Maturity (log scale)",
+                        title: { text: "Maturity (log scale)" },
                         tickmode: "array",
                         tickangle: 0,
                         tickvals: tenors.map(([, years]) => Math.log10(years)),
@@ -925,7 +936,7 @@
                         zerolinecolor: theme.grid,
                     },
                     yaxis: {
-                        title: "Rate (%)",
+                        title: { text: "Rate (%)" },
                         gridcolor: theme.grid,
                         color: theme.font,
                         zerolinecolor: theme.grid,
@@ -946,6 +957,7 @@
                 await Plotly.react("plot", traces, layout, {
                     responsive: true,
                     displayModeBar: !compact,
+                    showSendToCloud: false,
                 });
                 if (transition.duration) {
                     await new Promise((resolve) => setTimeout(resolve, transition.duration));
