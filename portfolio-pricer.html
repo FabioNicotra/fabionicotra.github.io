@@ -5,7 +5,7 @@
         <meta name="viewport" content="width=device-width, initial-scale=1.0" />
         <title>Options Portfolio Pricer — Fabio Nicotra</title>
         <link rel="stylesheet" href="css/style.css" />
-        <script src="https://cdn.plot.ly/plotly-latest.min.js"></script>
+        <script src="https://cdn.plot.ly/plotly-4.3.1.min.js"></script>
         <script src="https://cdn.jsdelivr.net/pyodide/v0.26.1/full/pyodide.js"></script>
     </head>
     <body>
@@ -844,7 +844,7 @@
 
                 const baseLayout = {
                     xaxis: {
-                        title: "Spot price S",
+                        title: { text: "Spot price S" },
                         gridcolor: theme.grid,
                         color: theme.font,
                         zerolinecolor: theme.grid,
@@ -944,7 +944,7 @@
                         ? undefined
                         : { text: viewConfig.title, font: { color: theme.font } },
                     yaxis: {
-                        title: viewConfig.yTitle,
+                        title: { text: viewConfig.yTitle },
                         range: yRanges[frameIndex],
                         gridcolor: theme.grid,
                         color: theme.font,
@@ -955,6 +955,7 @@
                 Plotly.newPlot("plot", traces, layout, {
                     responsive: true,
                     displayModeBar: !compact,
+                    showSendToCloud: false,
                 }).then(
                     (gd) => {
                         Plotly.addFrames(gd, frames);
