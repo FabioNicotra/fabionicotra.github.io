@@ -5,7 +5,7 @@
         <meta name="viewport" content="width=device-width, initial-scale=1.0" />
         <title>Black-Scholes PDE Solver — Fabio Nicotra</title>
         <link rel="stylesheet" href="../css/style.css" />
-        <script src="https://cdn.plot.ly/plotly-latest.min.js"></script>
+        <script src="https://cdn.plot.ly/plotly-4.3.1.min.js"></script>
         <script src="https://cdn.jsdelivr.net/pyodide/v0.26.1/full/pyodide.js"></script>
     </head>
     <body>
@@ -491,7 +491,7 @@
                         font: { color: theme.font },
                     },
                     xaxis: {
-                        title: "Spot price S",
+                        title: { text: "Spot price S" },
                         range: [0, displayMax],
                         autorange: false,
                         gridcolor: theme.grid,
@@ -499,7 +499,7 @@
                         zerolinecolor: theme.grid,
                     },
                     yaxis: {
-                        title: "Option value",
+                        title: { text: "Option value" },
                         gridcolor: theme.grid,
                         color: theme.font,
                         zerolinecolor: theme.grid,
@@ -542,7 +542,7 @@
                     "plot",
                     [payoffTrace, cfTrace, fdTrace],
                     layout,
-                    { responsive: true },
+                    { responsive: true, showSendToCloud: false },
                 ).then((gd) => {
                     Plotly.addFrames(gd, frames);
                 });
